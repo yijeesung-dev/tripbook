@@ -600,3 +600,25 @@ input[type="date"].input { display: flex; align-items: center; }
 .amount-wrap .unit { pointer-events: none; } /* "원" 글자가 길게 누르기를 가로채지 않도록 */
 .paste-btn { flex: none; min-height: 48px; padding: 0 12px; font-size: 15px; flex-direction: column; gap: 0; line-height: 1.1; }
 .paste-btn span { font-size: 12px; }
+
+/* ---------- 사진에서 선택한 금액 넣기 막대 ---------- */
+.pick-bar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(12px + var(--safe-bottom));
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 10px 14px;
+  border-radius: 14px;
+  background: var(--text);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+}
+.pick-label { font-size: 13px; opacity: 0.8; flex: none; }
+.pick-btns { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+.pick-btns .btn { background: #fff; color: var(--primary); }
+.pick-close { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255,255,255,0.15); color: #fff; display: flex; align-items: center; justify-content: center; }
+.pick-close svg { width: 18px; height: 18px; }

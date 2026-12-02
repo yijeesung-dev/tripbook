@@ -53,7 +53,7 @@ export async function render(ctx) {
           <p class="hint" data-slot="photo-status" hidden></p>
           <div class="photo-preview" data-slot="preview" hidden>
             <img data-slot="preview-img" alt="선택한 영수증 사진 (금액을 길게 눌러 복사)">
-            <p class="hint preview-tip">💡 사진 속 <b>금액을 길게 눌러 복사</b>한 뒤, 아래 금액칸 옆 <b>📋 붙여넣기</b> 버튼을 누르세요.</p>
+            <p class="hint preview-tip">💡 사진 속 <b>금액을 길게 눌러 선택</b>하면 화면 아래에 <b>[금액 넣기]</b> 버튼이 나옵니다. 안 나오면 <b>복사</b> 후 금액칸 옆 <b>📋 붙여넣기</b>를 누르세요.</p>
           </div>
         </div>
 
@@ -77,7 +77,7 @@ export async function render(ctx) {
           <p class="hint" data-slot="amount-hint" hidden></p>
           ${isNew && !settings.scanHintShown ? html`<div class="notice scan-hint" data-slot="scan-hint">
             <b>💡 금액 쉽게 넣기</b><br>
-            ① 사진을 찍은 뒤 위 큰 사진에서 <b>금액을 길게 눌러 복사</b> → 금액칸 옆 <b>📋 붙여넣기</b> 버튼<br>
+            ① 사진을 찍은 뒤 위 큰 사진에서 <b>금액을 길게 눌러 선택</b> → 화면 아래 <b>[금액 넣기]</b><br>
             ② 또는 금액칸을 길게 누르고 <b>텍스트 스캔</b>으로 영수증 금액을 비추기<br>
             글자로 들어와도(예: 2만3천원, ₩12,000) 숫자로 바뀝니다.
             <div style="text-align:right"><button type="button" class="link-btn" data-act="hide-scan-hint">알겠습니다</button></div>
@@ -255,6 +255,16 @@ export async function render(ctx) {
     if (f.amount.value.trim() === '') { amountHint.hidden = true; return; }
     applyAmountText(f.amount.value);
   });
+  // iPhone 에서 붙여넣기 후 input 이벤트가 안 오는 경우 대비: 칸을 벗어나거나 값이 바뀌면 다시 숫자로 정리
+  // (예: 라이브 텍스트가 20,000 을 '20.000' 으로 읽어 그대로 들어간 경우 → 20,000)
+  const normalizeAmountField = () => {
+    const raw = f.amount.value;
+    if (raw.trim() === '') return;
+    const v = parseAmount(raw);
+    if (v != null && formatNumber(v) !== raw) setAmount(v);
+  };
+  f.amount.addEventListener('change', normalizeAmountField);
+  f.amount.addEventListener('blur', normalizeAmountField);
 
   // 붙여넣기: 기존 값과 섞이지 않게 붙여넣은 글자만 변환해서 금액칸을 바꿈
   f.amount.addEventListener('paste', e => {
@@ -266,16 +276,22 @@ export async function render(ctx) {
 
   // [📋 붙여넣기] 버튼: 길게 눌러 붙여넣기가 잘 안 될 때. 복사해 둔 글자를 읽어 숫자로 변환
   root.querySelector('[data-act="paste-amount"]').addEventListener('click', async () => {
+    if (!navigator.clipboard?.readText) {
+      toast('이 기기에서는 버튼으로 붙여넣기를 할 수 없습니다. 사진 속 금액을 길게 눌러 선택하면 아래에 [넣기] 버튼이 나옵니다.', { type: 'error', duration: 5000 });
+      return;
+    }
     let text = null;
+    // iPhone 은 "붙여넣기" 확인 말풍선이 뜨고, 그걸 눌러야 읽힘 → 늦어지면 안내
+    const waitTip = setTimeout(() => toast('버튼 근처에 뜬 "붙여넣기" 말풍선을 눌러 주세요', { duration: 4000 }), 1200);
     try {
-      // iPhone 은 이때 작은 "붙여넣기" 확인 말풍선이 뜰 수 있음 → 한 번 더 누르면 됨
-      text = await navigator.clipboard?.readText?.();
+      text = await navigator.clipboard.readText();
     } catch {
       text = null;
+    } finally {
+      clearTimeout(waitTip);
     }
     if (text == null) {
-      toast('복사한 글자를 읽을 수 없습니다. 금액칸을 길게 눌러 붙여넣기 하세요.', { type: 'error', duration: 3500 });
-      f.amount.focus();
+      toast('복사한 글자를 읽지 못했습니다. 사진 속 금액을 길게 눌러 선택하면 아래에 [넣기] 버튼이 나옵니다.', { type: 'error', duration: 5000 });
       return;
     }
     if (text.trim() === '') {
@@ -287,6 +303,48 @@ export async function render(ctx) {
   amountHint.addEventListener('click', e => {
     const b = e.target.closest('[data-amount]');
     if (b) setAmount(Number(b.dataset.amount));
+  });
+
+  // ---------- 사진에서 선택한 글자 → 바로 넣기 (복사·붙여넣기 없이) ----------
+  // 사진 속 금액을 길게 눌러 선택(라이브 텍스트)하면 화면 아래에 [금액 넣기] 막대를 띄운다.
+  const pickBar = el(html`<div class="pick-bar" role="region" aria-label="선택한 금액 넣기" hidden>
+    <span class="pick-label">선택한 금액</span>
+    <span class="pick-btns" data-slot="pick-btns"></span>
+    <button type="button" class="pick-close" data-act="pick-close" aria-label="닫기">${icons.close}</button>
+  </div>`);
+  root.append(pickBar);
+  const pickBtns = pickBar.querySelector('[data-slot="pick-btns"]');
+
+  function hidePick() {
+    pickBar.hidden = true;
+    pickBtns.replaceChildren();
+  }
+
+  function onSelectionChange() {
+    const sel = document.getSelection();
+    const text = sel ? sel.toString().trim() : '';
+    if (!text) return; // 선택이 풀려도 막대는 그대로 (버튼을 누르는 순간 선택이 풀리므로)
+    // 입력칸·버튼 등 화면의 다른 글자를 고른 경우는 무시 (사진 안 또는 알 수 없는 곳만)
+    const node = sel.anchorNode;
+    const inScreen = node && root.contains(node);
+    if (inScreen && !previewBox.contains(node)) return;
+    const cands = amountCandidates(text).filter(n => n > 0).sort((a, b) => b - a).slice(0, 3);
+    if (!cands.length) return;
+    pickBtns.innerHTML = String(html`${cands.map(n => html`<button type="button" class="btn small" data-pick="${n}">${formatNumber(n)}원 넣기</button>`)}`);
+    pickBar.hidden = false;
+  }
+  document.addEventListener('selectionchange', onSelectionChange);
+
+  pickBar.addEventListener('click', e => {
+    if (e.target.closest('[data-act="pick-close"]')) return hidePick();
+    const b = e.target.closest('[data-pick]');
+    if (!b) return;
+    const v = Number(b.dataset.pick);
+    setAmount(v);
+    hidePick();
+    document.getSelection()?.removeAllRanges();
+    f.amount.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    toast(`금액 ${formatNumber(v)}원을 넣었습니다`);
   });
 
   root.querySelector('[data-act="hide-scan-hint"]')?.addEventListener('click', async () => {
@@ -377,6 +435,9 @@ export async function render(ctx) {
   return {
     el: root,
     isDirty: () => processing || snapshot() !== initial,
-    cleanup: () => { [...urls.values(), ...fullUrls.values()].forEach(u => URL.revokeObjectURL(u)); },
+    cleanup: () => {
+      document.removeEventListener('selectionchange', onSelectionChange);
+      [...urls.values(), ...fullUrls.values()].forEach(u => URL.revokeObjectURL(u));
+    },
   };
 }
