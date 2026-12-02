@@ -308,12 +308,15 @@ export async function render(ctx) {
   // ---------- 사진에서 선택한 글자 → 바로 넣기 (복사·붙여넣기 없이) ----------
   // 사진 속 금액을 길게 눌러 선택(라이브 텍스트)하면 화면 아래에 [금액 넣기] 막대를 띄운다.
   const pickBar = el(html`<div class="pick-bar" role="region" aria-label="선택한 금액 넣기" hidden>
-    <span class="pick-label">선택한 금액</span>
-    <span class="pick-btns" data-slot="pick-btns"></span>
+    <span class="pick-main">
+      <span class="pick-label">선택한 금액 <span class="pick-raw" data-slot="pick-raw"></span></span>
+      <span class="pick-btns" data-slot="pick-btns"></span>
+    </span>
     <button type="button" class="pick-close" data-act="pick-close" aria-label="닫기">${icons.close}</button>
   </div>`);
   root.append(pickBar);
   const pickBtns = pickBar.querySelector('[data-slot="pick-btns"]');
+  const pickRaw = pickBar.querySelector('[data-slot="pick-raw"]');
 
   function hidePick() {
     pickBar.hidden = true;
@@ -331,6 +334,9 @@ export async function render(ctx) {
     const cands = amountCandidates(text).filter(n => n > 0).sort((a, b) => b - a).slice(0, 3);
     if (!cands.length) return;
     pickBtns.innerHTML = String(html`${cands.map(n => html`<button type="button" class="btn small" data-pick="${n}">${formatNumber(n)}원 넣기</button>`)}`);
+    // 실제로 인식한 글자 (줄바꿈은 ⏎ 로 보이게, 너무 길면 줄임)
+    const shown = text.replace(/\s*\n\s*/g, ' ⏎ ').replace(/[^\S\n]+/g, ' ');
+    pickRaw.textContent = `(인식: "${shown.length > 30 ? shown.slice(0, 30) + '…' : shown}")`;
     pickBar.hidden = false;
   }
   document.addEventListener('selectionchange', onSelectionChange);

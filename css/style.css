@@ -622,3 +622,5 @@ input[type="date"].input { display: flex; align-items: center; }
 .pick-btns .btn { background: #fff; color: var(--primary); }
 .pick-close { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255,255,255,0.15); color: #fff; display: flex; align-items: center; justify-content: center; }
 .pick-close svg { width: 18px; height: 18px; }
+.pick-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pick-raw { font-size: 11px; opacity: 0.85; word-break: break-all; }

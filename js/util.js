@@ -163,6 +163,8 @@ export function normalizeAmountText(str) {
 export function amountCandidates(str) {
   if (str == null) return [];
   const s = normalizeAmountText(str)                                      // 글자로 인식된 금액 정리
+    // 천 단위 구분 뒤에 띄어쓰기·줄바꿈이 낀 경우 ('20 000', '20, 000', '20,\n000' — 라이브 텍스트)
+    .replace(/(\d)[^\S\n]*[,.]?\s*(?=\d{3}(?!\d))/g, '$1')
     .replace(/(\d),(?=\d)/g, '$1')                                         // 숫자 사이 쉼표
     .replace(/(\d)\.(?=\d{3}(?!\d))/g, '$1')                               // 점 천 단위 구분
     .replace(/(\d)\.\d{1,2}(?!\d)/g, '$1');                                // 소수점 이하 버림
