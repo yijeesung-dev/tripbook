@@ -593,3 +593,10 @@ input[type="date"].input { display: flex; align-items: center; }
   -webkit-touch-callout: default;
 }
 .preview-tip { margin-top: 8px; }
+
+/* ---------- 금액칸 + 붙여넣기 버튼 ---------- */
+.amount-row { display: flex; gap: 8px; align-items: stretch; }
+.amount-row .amount-wrap { flex: 1; min-width: 0; }
+.amount-wrap .unit { pointer-events: none; } /* "원" 글자가 길게 누르기를 가로채지 않도록 */
+.paste-btn { flex: none; min-height: 48px; padding: 0 12px; font-size: 15px; flex-direction: column; gap: 0; line-height: 1.1; }
+.paste-btn span { font-size: 12px; }
