@@ -1,7 +1,7 @@
 // 화면 ④ 영수증 입력·수정  #/trip/:tripId/expense/new , #/expense/:expenseId/edit
 import * as db from '../db.js';
 import { CATEGORIES, CATEGORY_LABEL, validateExpense, isInTrip } from '../calc.js';
-import { today, formatNumber, parseAmount } from '../util.js';
+import { today, formatNumber, parseAmount, amountCandidates } from '../util.js';
 import { processPhotos } from '../photo.js';
 import { html, el, topbar, icons, confirmDialog, toast, showError, busy } from '../ui/common.js';
 
@@ -165,24 +165,38 @@ export async function render(ctx) {
   }));
 
   // ---------- 금액 (키보드 텍스트 스캔 대응) ----------
+  function setAmount(v) {
+    const formatted = formatNumber(v);
+    if (formatted !== f.amount.value) {
+      f.amount.value = formatted;
+      f.amount.setSelectionRange?.(formatted.length, formatted.length);
+    }
+    amountHint.hidden = true;
+    amountHint.replaceChildren();
+    clearError('amount');
+  }
+
   f.amount.addEventListener('input', () => {
     const raw = f.amount.value;
     if (raw.trim() === '') { amountHint.hidden = true; return; }
     const v = parseAmount(raw);
-    if (v == null) {
-      amountHint.hidden = false;
-      amountHint.textContent = /\d/.test(raw)
-        ? '숫자가 여러 개 들어왔습니다. 금액만 남겨 주세요.'
-        : '숫자를 입력하세요.';
+    if (v != null) {
+      setAmount(v);
       return;
     }
-    amountHint.hidden = true;
-    const formatted = formatNumber(v);
-    if (formatted !== raw) {
-      f.amount.value = formatted;
-      f.amount.setSelectionRange?.(formatted.length, formatted.length);
+    // 숫자가 여러 개 (텍스트 스캔으로 여러 줄이 들어온 경우) → 후보를 버튼으로 보여줌
+    const cands = amountCandidates(raw).filter(n => n > 0).sort((a, b) => b - a).slice(0, 6);
+    amountHint.hidden = false;
+    if (cands.length > 1) {
+      amountHint.innerHTML = String(html`숫자가 여러 개입니다. 금액을 고르세요:
+        <span class="amount-cands">${cands.map(n => html`<button type="button" class="chip" data-amount="${n}">${formatNumber(n)}</button>`)}</span>`);
+    } else {
+      amountHint.textContent = '숫자를 입력하세요.';
     }
-    clearError('amount');
+  });
+  amountHint.addEventListener('click', e => {
+    const b = e.target.closest('[data-amount]');
+    if (b) setAmount(Number(b.dataset.amount));
   });
 
   root.querySelector('[data-act="hide-scan-hint"]')?.addEventListener('click', async () => {
@@ -196,6 +210,8 @@ export async function render(ctx) {
     dateHint.hidden = !out;
     dateHint.textContent = out ? '출장 기간 밖의 날짜입니다' : '';
   }
+  // iPhone Safari 는 change 대신 input 만 보내는 경우가 있어 둘 다 처리
+  f.date.addEventListener('input', renderDateHint);
   f.date.addEventListener('change', renderDateHint);
 
   // ---------- 저장 ----------

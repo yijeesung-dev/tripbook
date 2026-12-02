@@ -571,3 +571,7 @@ input[type="date"].input { display: flex; align-items: center; }
 .fatal h1 { font-size: 20px; }
 .fatal p { color: var(--text-2); }
 .loading { padding: 80px 0; text-align: center; color: var(--text-3); }
+
+/* ---------- 금액 후보 ---------- */
+.amount-cands { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.amount-cands .chip { color: var(--primary); font-weight: 700; border-color: #c9d5f2; }

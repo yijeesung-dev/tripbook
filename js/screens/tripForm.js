@@ -103,24 +103,41 @@ export async function render(ctx) {
     preview.innerHTML = String(html`<b>${days}일 ${nights}박</b>
       <div class="lim">일비 한도 ${formatWon(limits.dailyLimit * days)} (1일 ${formatWon(limits.dailyLimit)})</div>
       <div class="lim">숙박비 한도 ${formatWon(limits.lodgingLimit * nights)} (1박 ${formatWon(limits.lodgingLimit)})</div>
+      <div class="lim">택시비 실비 (한도 없음, 별도 청구)</div>
       ${isNew ? '' : html`<div class="hint">출장 한도 단가는 등록할 때의 설정값으로 고정됩니다</div>`}`);
   }
 
+  // 박수를 직접 바꾸지 않았으면 날짜에 맞춰 자동 계산
+  function syncNights() {
+    if (nightsManual) return;
+    const r = read();
+    if (isDateStr(r.startDate) && isDateStr(r.endDate) && tripDays(r.startDate, r.endDate) >= 1) {
+      f.nights.value = defaultNights(r.startDate, r.endDate);
+    }
+  }
+
+  // 날짜를 고르는 중 (iPhone Safari 는 change 대신 input 만 보내는 경우가 있음)
+  function onDatesInput() {
+    syncNights();
+    updatePreview();
+  }
+
+  // 날짜 선택 완료
   function onDatesChanged() {
     const v = read();
     // 종료일이 시작일보다 빠르면 종료일을 시작일로 맞춤
     if (isDateStr(v.startDate) && isDateStr(v.endDate) && v.endDate < v.startDate) {
       f.endDate.value = v.startDate;
     }
-    if (!nightsManual) {
-      const r = read();
-      if (isDateStr(r.startDate) && isDateStr(r.endDate)) f.nights.value = defaultNights(r.startDate, r.endDate);
-    }
+    syncNights();
     updatePreview();
   }
 
-  f.startDate.addEventListener('change', onDatesChanged);
-  f.endDate.addEventListener('change', onDatesChanged);
+  for (const input of [f.startDate, f.endDate]) {
+    input.addEventListener('input', onDatesInput);
+    input.addEventListener('change', onDatesChanged);
+    input.addEventListener('blur', onDatesChanged);
+  }
   f.nights.addEventListener('input', () => { nightsManual = true; updatePreview(); });
   root.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
     const cur = Number(f.nights.value) || 0;
@@ -154,6 +171,7 @@ export async function render(ctx) {
   });
 
   async function save() {
+    syncNights(); // 날짜 이벤트를 놓쳤어도 저장 직전에 박수 맞춤
     const v = read();
     const check = validateTrip(v);
     showErrors(check.errors);

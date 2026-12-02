@@ -102,20 +102,34 @@ export function formatWon(n) {
 }
 
 /**
+ * 입력 문자열 속 금액 후보들 (나온 순서, 중복 제거).
+ *  - 숫자 사이의 쉼표는 자리와 상관없이 무시 ('2,0000' → 20000: 한 자리씩 입력하는 중에 생김)
+ *  - 점(.) 뒤 3자리는 천 단위 구분, 1~2자리는 소수점 이하(버림)
+ *  '합계 12,000 부가세 1,090' → [12000, 1090]
+ */
+export function amountCandidates(str) {
+  if (str == null) return [];
+  const s = String(str)
+    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)) // 전각 숫자
+    .replace(/(\d)[,，](?=\d)/g, '$1')                                      // 숫자 사이 쉼표
+    .replace(/(\d)\.(?=\d{3}(?!\d))/g, '$1')                               // 점 천 단위 구분
+    .replace(/(\d)\.\d{1,2}(?!\d)/g, '$1');                                // 소수점 이하 버림
+  const out = [];
+  for (const g of s.match(/\d+/g) || []) {
+    const v = Number(g);
+    if (Number.isSafeInteger(v) && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+/**
  * 입력 문자열에서 금액(정수) 추출. 키보드 텍스트 스캔 입력 대응.
- *  '₩12,000' / '12,000원' / '합계 12000' → 12000
- *  숫자가 없으면 null, 숫자 덩어리가 여러 개면 null (예: '합계 12,000 부가세 1,090')
+ *  '₩12,000' / '12,000원' / '합계 12000' / '2,0000' → 정수
+ *  숫자가 없거나, 서로 다른 숫자가 여러 개면 null (예: '합계 12,000 부가세 1,090')
  */
 export function parseAmount(str) {
-  if (str == null) return null;
-  let s = String(str)
-    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)) // 전각 숫자
-    .replace(/(\d)[,，.](?=\d{3}(?!\d))/g, '$1')                            // 천 단위 구분
-    .replace(/(\d)[.,]\d{1,2}(?!\d)/g, '$1');                               // 소수점 이하(원 단위 미만) 버림
-  const groups = s.match(/\d+/g);
-  if (!groups || groups.length !== 1) return null;
-  const v = Number(groups[0]);
-  return Number.isSafeInteger(v) ? v : null;
+  const c = amountCandidates(str);
+  return c.length === 1 ? c[0] : null;
 }
 
 // ---------- 기타 ----------
