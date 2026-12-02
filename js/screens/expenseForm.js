@@ -51,6 +51,10 @@ export async function render(ctx) {
         <div class="field" data-f="photos">
           <div class="photo-grid" data-slot="photos"></div>
           <p class="hint" data-slot="photo-status" hidden></p>
+          <div class="photo-preview" data-slot="preview" hidden>
+            <img data-slot="preview-img" alt="선택한 영수증 사진 (금액을 길게 눌러 복사)">
+            <p class="hint preview-tip">💡 사진 속 <b>금액을 길게 눌러 복사</b>한 뒤, 아래 금액칸을 길게 눌러 <b>붙여넣기</b> 하세요.</p>
+          </div>
         </div>
 
         <div class="field" data-f="category">
@@ -69,8 +73,10 @@ export async function render(ctx) {
           </div>
           <p class="hint" data-slot="amount-hint" hidden></p>
           ${isNew && !settings.scanHintShown ? html`<div class="notice scan-hint" data-slot="scan-hint">
-            <b>💡 텍스트 스캔</b><br>
-            금액칸을 길게 누르고 <b>텍스트 스캔</b>을 고르면 영수증의 금액을 카메라로 바로 입력할 수 있습니다.
+            <b>💡 금액 쉽게 넣기</b><br>
+            ① 사진을 찍은 뒤 위 큰 사진에서 <b>금액을 길게 눌러 복사</b> → 금액칸에 <b>붙여넣기</b><br>
+            ② 또는 금액칸을 길게 누르고 <b>텍스트 스캔</b>으로 영수증 금액을 비추기<br>
+            글자로 들어와도(예: 2만3천원, ₩12,000) 숫자로 바뀝니다.
             <div style="text-align:right"><button type="button" class="link-btn" data-act="hide-scan-hint">알겠습니다</button></div>
           </div>` : ''}
         </div>
@@ -103,13 +109,43 @@ export async function render(ctx) {
   const saveButtons = [...root.querySelectorAll('[data-act="save"], [data-act="save-next"]')];
 
   // ---------- 사진 ----------
+  const previewBox = root.querySelector('[data-slot="preview"]');
+  const previewImg = root.querySelector('[data-slot="preview-img"]');
+  const fullUrls = new Map(); // 사진 객체 → 원본(1600px) URL (크게 보기용)
+  let selected = null;        // 크게 보는 사진
+
   const thumbUrl = p => {
     if (!urls.has(p)) urls.set(p, URL.createObjectURL(p.thumb));
     return urls.get(p);
   };
+  const fullUrl = p => {
+    if (!fullUrls.has(p)) fullUrls.set(p, URL.createObjectURL(p.blob));
+    return fullUrls.get(p);
+  };
+  function forgetPhoto(p) {
+    for (const m of [urls, fullUrls]) {
+      if (m.has(p)) { URL.revokeObjectURL(m.get(p)); m.delete(p); }
+    }
+  }
+
+  // 큰 미리보기: 사진 속 금액을 길게 눌러(라이브 텍스트) 복사할 수 있게 원본 크기 <img> 로 표시
+  function renderPreview() {
+    if (!photos.length) {
+      selected = null;
+      previewBox.hidden = true;
+      previewImg.removeAttribute('src');
+      return;
+    }
+    if (!photos.includes(selected)) selected = photos[0];
+    const u = fullUrl(selected);
+    if (previewImg.getAttribute('src') !== u) previewImg.src = u;
+    previewBox.hidden = false;
+  }
+
   function renderPhotos() {
     photoSlot.innerHTML = String(html`
-      ${photos.map((p, i) => html`<div class="photo-cell" style="background-image:url(${thumbUrl(p)})">
+      ${photos.map((p, i) => html`<div class="photo-cell ${p === selected ? 'selected' : ''}" data-sel="${i}"
+          style="background-image:url(${thumbUrl(p)})" role="button" aria-label="사진 ${i + 1} 크게 보기">
         <button type="button" class="photo-del" data-del="${i}" aria-label="사진 ${i + 1} 삭제">${icons.close}</button>
         ${photos.length > 1 ? html`<span class="photo-no">${i + 1}</span>` : ''}
       </div>`)}
@@ -117,23 +153,35 @@ export async function render(ctx) {
         ${icons.camera}<span>${photos.length ? '사진 추가' : '영수증 촬영'}</span>
       </button>`);
   }
+  function refreshPhotos() {
+    renderPreview();  // 선택 사진 먼저 정함
+    renderPhotos();
+  }
   function setProcessing(on, text = '') {
     processing = on;
     saveButtons.forEach(b => { b.disabled = on; });
     photoStatus.hidden = !text;
     photoStatus.textContent = text;
-    renderPhotos();
+    refreshPhotos();
   }
 
   photoSlot.addEventListener('click', e => {
     const del = e.target.closest('[data-del]');
     if (del) {
       const [p] = photos.splice(Number(del.dataset.del), 1);
-      if (urls.has(p)) { URL.revokeObjectURL(urls.get(p)); urls.delete(p); }
-      renderPhotos();
+      forgetPhoto(p);
+      refreshPhotos();
       return;
     }
-    if (e.target.closest('[data-act="add-photo"]') && !processing) fileInput.click();
+    if (e.target.closest('[data-act="add-photo"]')) {
+      if (!processing) fileInput.click();
+      return;
+    }
+    const cell = e.target.closest('[data-sel]');
+    if (cell) {
+      selected = photos[Number(cell.dataset.sel)];
+      refreshPhotos();
+    }
   });
 
   fileInput.addEventListener('change', async () => {
@@ -145,6 +193,7 @@ export async function render(ctx) {
       photoStatus.textContent = `사진 처리 중 (${Math.min(done + 1, total)}/${total})`;
     });
     photos.push(...added);
+    if (added.length) selected = added[0]; // 방금 찍은 사진을 크게 보여줌
     setProcessing(false);
     clearError('photos');
     if (errors.length) toast(errors[0].message + (errors.length > 1 ? ` (${errors.length}장)` : ''), { type: 'error', duration: 3500 });
@@ -176,23 +225,40 @@ export async function render(ctx) {
     clearError('amount');
   }
 
-  f.amount.addEventListener('input', () => {
-    const raw = f.amount.value;
-    if (raw.trim() === '') { amountHint.hidden = true; return; }
+  /**
+   * 들어온 글자(입력·텍스트 스캔·붙여넣기)를 금액 숫자로 변환.
+   * 한글 금액('2만3천원'), 잘못 인식된 글자('12,O00'), ₩·원·쉼표가 섞여도 숫자로 바꾼다.
+   * 반환: 금액을 정했으면 true
+   */
+  function applyAmountText(raw) {
     const v = parseAmount(raw);
     if (v != null) {
       setAmount(v);
-      return;
+      return true;
     }
-    // 숫자가 여러 개 (텍스트 스캔으로 여러 줄이 들어온 경우) → 후보를 버튼으로 보여줌
+    // 숫자가 여러 개 (여러 줄이 함께 들어온 경우) → 후보를 버튼으로 보여줌
     const cands = amountCandidates(raw).filter(n => n > 0).sort((a, b) => b - a).slice(0, 6);
     amountHint.hidden = false;
     if (cands.length > 1) {
       amountHint.innerHTML = String(html`숫자가 여러 개입니다. 금액을 고르세요:
         <span class="amount-cands">${cands.map(n => html`<button type="button" class="chip" data-amount="${n}">${formatNumber(n)}</button>`)}</span>`);
     } else {
-      amountHint.textContent = '숫자를 입력하세요.';
+      amountHint.textContent = '금액(숫자)을 찾지 못했습니다. 숫자를 입력하세요.';
     }
+    return false;
+  }
+
+  f.amount.addEventListener('input', () => {
+    if (f.amount.value.trim() === '') { amountHint.hidden = true; return; }
+    applyAmountText(f.amount.value);
+  });
+
+  // 붙여넣기: 기존 값과 섞이지 않게 붙여넣은 글자만 변환해서 금액칸을 바꿈
+  f.amount.addEventListener('paste', e => {
+    const text = e.clipboardData?.getData('text');
+    if (text == null || text === '') return;
+    e.preventDefault();
+    if (applyAmountText(text)) toast(`금액 ${formatNumber(parseAmount(text))}원을 넣었습니다`);
   });
   amountHint.addEventListener('click', e => {
     const b = e.target.closest('[data-amount]');
@@ -256,13 +322,12 @@ export async function render(ctx) {
       if (next) {
         // 구분·날짜 유지, 사진·금액·메모 초기화
         toast(`저장했습니다 (${savedCount}건째)`);
-        urls.forEach(u => URL.revokeObjectURL(u));
-        urls.clear();
+        photos.forEach(forgetPhoto);
         photos = [];
         f.amount.value = '';
         f.memo.value = '';
         amountHint.hidden = true;
-        renderPhotos();
+        refreshPhotos();
         initial = snapshot();
         window.scrollTo(0, 0);
       } else {
@@ -281,13 +346,13 @@ export async function render(ctx) {
   });
   root.querySelector('[data-act="save-next"]')?.addEventListener('click', e => busy(e.currentTarget, () => save(true)));
 
-  renderPhotos();
+  refreshPhotos();
   renderCategory();
   renderDateHint();
 
   return {
     el: root,
     isDirty: () => processing || snapshot() !== initial,
-    cleanup: () => urls.forEach(u => URL.revokeObjectURL(u)),
+    cleanup: () => { [...urls.values(), ...fullUrls.values()].forEach(u => URL.revokeObjectURL(u)); },
   };
 }

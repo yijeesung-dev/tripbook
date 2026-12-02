@@ -101,6 +101,59 @@ export function formatWon(n) {
   return formatNumber(n) + '원';
 }
 
+// ---------- 글자로 인식된 금액 → 숫자 ----------
+const KO_DIGIT = { 영: 0, 공: 0, 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 };
+const KO_SMALL = { 십: 10, 백: 100, 천: 1000 };
+const KO_BIG = { 만: 10000, 억: 100000000 };
+
+/** '2만3천' / '이만삼천오백' / '1.5만' / '만이천' → 숫자 (해석 못 하면 null) */
+export function parseKoreanNumber(token) {
+  const s = String(token).replace(/[,\s]/g, '');
+  let total = 0, section = 0, num = null;
+  for (let i = 0; i < s.length;) {
+    const m = /^\d+(?:\.\d+)?/.exec(s.slice(i));
+    if (m) { num = Number(m[0]); i += m[0].length; continue; }
+    const ch = s[i++];
+    if (ch in KO_DIGIT) num = KO_DIGIT[ch];
+    else if (ch in KO_SMALL) { section += (num ?? 1) * KO_SMALL[ch]; num = null; }
+    else if (ch in KO_BIG) { total += (section + (num ?? 0) || 1) * KO_BIG[ch]; section = 0; num = null; }
+    else return null;
+  }
+  const v = Math.round(total + section + (num ?? 0));
+  return Number.isSafeInteger(v) ? v : null;
+}
+
+const OCR_FIX = { O: '0', o: '0', D: '0', I: '1', l: '1', '|': '1', S: '5', B: '8' };
+
+/**
+ * 사진의 글자 인식(라이브 텍스트)·붙여넣기로 들어온 문자열을 숫자 위주로 정리.
+ *  - 전각 숫자 → 반각
+ *  - 한글 금액 표현 → 숫자 ('2만 3천원' → '23000원', '이만삼천원' → '23000원')
+ *  - 숫자 사이에 섞인 비슷한 글자 → 숫자 ('12,O00' → '12,000', 'l2,000' → '12,000')
+ */
+export function normalizeAmountText(str) {
+  let s = String(str ?? '')
+    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[，]/g, ',');
+  // 한글 단위 사이 공백 제거: '2만 3천' → '2만3천'
+  s = s.replace(/([만천백십억])\s+(?=[\d일이삼사오육칠팔구])/g, '$1');
+  // 한글 금액 표현: 단위(십백천만억)가 들어 있는 덩어리만 변환 ('이마트', '구매' 같은 낱말은 그대로)
+  s = s.replace(/[\d일이삼사오육칠팔구십백천만억][\d.,일이삼사오육칠팔구십백천만억]*/g, tok => {
+    if (!/[십백천만억]/.test(tok)) return tok;
+    const v = parseKoreanNumber(tok);
+    return v == null ? tok : String(v);
+  });
+  // 숫자와 섞인 비슷한 글자 (숫자가 2개 이상 들어 있는 덩어리만)
+  s = s.replace(/[\dOoDIl|SB][\dOoDIl|SB,.]*/g, (tok, offset, whole) => {
+    if ((tok.match(/\d/g) || []).length < 2) return tok;
+    // 영어 낱말에 붙어 있으면 ('Total12,000') 숫자 앞 글자는 낱말의 일부로 보고 그대로 둠
+    const glued = offset > 0 && /[A-Za-z]/.test(whole[offset - 1]);
+    const lead = glued ? /^[^\d]*/.exec(tok)[0] : '';
+    return lead + tok.slice(lead.length).replace(/[OoDIl|SB]/g, c => OCR_FIX[c]);
+  });
+  return s;
+}
+
 /**
  * 입력 문자열 속 금액 후보들 (나온 순서, 중복 제거).
  *  - 숫자 사이의 쉼표는 자리와 상관없이 무시 ('2,0000' → 20000: 한 자리씩 입력하는 중에 생김)
@@ -109,9 +162,8 @@ export function formatWon(n) {
  */
 export function amountCandidates(str) {
   if (str == null) return [];
-  const s = String(str)
-    .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)) // 전각 숫자
-    .replace(/(\d)[,，](?=\d)/g, '$1')                                      // 숫자 사이 쉼표
+  const s = normalizeAmountText(str)                                      // 글자로 인식된 금액 정리
+    .replace(/(\d),(?=\d)/g, '$1')                                         // 숫자 사이 쉼표
     .replace(/(\d)\.(?=\d{3}(?!\d))/g, '$1')                               // 점 천 단위 구분
     .replace(/(\d)\.\d{1,2}(?!\d)/g, '$1');                                // 소수점 이하 버림
   const out = [];
