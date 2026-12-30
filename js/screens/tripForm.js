@@ -103,7 +103,7 @@ export async function render(ctx) {
     preview.innerHTML = String(html`<b>${days}일 ${nights}박</b>
       <div class="lim">일비 한도 ${formatWon(limits.dailyLimit * days)} (1일 ${formatWon(limits.dailyLimit)})</div>
       <div class="lim">숙박비 한도 ${formatWon(limits.lodgingLimit * nights)} (1박 ${formatWon(limits.lodgingLimit)})</div>
-      <div class="lim">택시비 한도 ${formatWon(limits.taxiLimit * days)} (1일 ${formatWon(limits.taxiLimit)})</div>
+      <div class="lim">택시비 한도 1일 ${formatWon(limits.taxiLimit)} (하루 단위, 다른 날로 넘길 수 없음)</div>
       ${isNew ? '' : html`<div class="hint">출장 한도 단가는 등록할 때의 설정값으로 고정됩니다</div>`}`);
   }
 

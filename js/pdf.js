@@ -185,8 +185,9 @@ async function coverImage(trip, s, info) {
   g.fillStyle = '#555';
   const notes = [
     `영수증 ${s.count}건 · 사진 ${info.photoCount}장 · 영수증 ${info.receiptPages}쪽`,
-    `한도 기준: 일비 1일 ${formatWon(trip.dailyLimit)}, 숙박비 1박 ${formatWon(trip.lodgingLimit)}, 택시비 1일 ${formatWon(taxiLimitOf(trip))}`,
+    `한도 기준: 일비 1일 ${formatWon(trip.dailyLimit)}, 숙박비 1박 ${formatWon(trip.lodgingLimit)}, 택시비 1일 ${formatWon(taxiLimitOf(trip))}(하루 단위)`,
   ];
+  if (s.taxi.overDays.length) notes.push(`택시비 1일 한도 초과: ${s.taxi.overDays.map(d => `${formatDate(d.date)} ${formatWon(d.over)}`).join(', ')}`);
   if (info.outOfRange > 0) notes.push(`출장 기간 밖 날짜 영수증 ${info.outOfRange}건 포함`);
   for (const n of notes) { g.fillText(n, x0, y); y += 22; }
 

@@ -16,6 +16,9 @@ function limitRow(label, cls, s) {
     </div>
     <div class="bar ${cls} ${s.isOver ? 'over' : ''}"><i style="width:${pct}%"></i></div>
     <div class="sum-note">사용 ${formatWon(s.used)} / ${formatWon(s.limit)}</div>
+    ${s.perDay != null ? html`<div class="sum-note">1일 한도 ${formatWon(s.perDay)}${s.overDays.length
+      ? html` · <span class="over-text">${s.overDays.map(d => `${formatDate(d.date)} ${formatWon(d.over)} 초과`).join(', ')}</span>`
+      : ''}</div>` : ''}
   </div>`;
 }
 

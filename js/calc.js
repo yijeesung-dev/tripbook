@@ -61,6 +61,30 @@ function limited(used, count, limit) {
   };
 }
 
+/**
+ * 택시비: 하루 단위로 비교 (그날 합계가 1일 한도를 넘은 금액이 초과, 다른 날 남은 한도로 메우지 않음).
+ * limit 는 출장 전체 한도(1일 한도 × 일수), overDays 는 초과한 날 [{ date, used, over }].
+ */
+function taxiSummary(trip, expenses, used, count, limit) {
+  const perDay = taxiLimitOf(trip);
+  const byDate = new Map();
+  for (const e of expenses) {
+    if (e.category === 'taxi') byDate.set(e.date, (byDate.get(e.date) || 0) + e.amount);
+  }
+  const overDays = [...byDate]
+    .filter(([, v]) => v > perDay)
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([date, v]) => ({ date, used: v, over: v - perDay }));
+  const over = overDays.reduce((a, d) => a + d.over, 0);
+  return {
+    used, count, limit, perDay, overDays,
+    remain: limit - used,
+    over,
+    ratio: limit > 0 ? Math.min(1, used / limit) : (used > 0 ? 1 : 0),
+    isOver: over > 0,
+  };
+}
+
 /** 출장 요약: 구분별 사용액·한도·잔액·초과·비율·건수, 총액 */
 export function summarize(trip, expenses) {
   const sum = { daily: 0, lodging: 0, taxi: 0 };
@@ -73,7 +97,7 @@ export function summarize(trip, expenses) {
   const lim = tripLimits(trip);
   const daily = limited(sum.daily, cnt.daily, lim.daily);
   const lodging = limited(sum.lodging, cnt.lodging, lim.lodging);
-  const taxi = limited(sum.taxi, cnt.taxi, lim.taxi);
+  const taxi = taxiSummary(trip, expenses, sum.taxi, cnt.taxi, lim.taxi);
   return {
     days: lim.days,
     nights: lim.nights,
