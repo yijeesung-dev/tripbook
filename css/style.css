@@ -203,6 +203,7 @@ img { display: block; }
 .bar { height: 8px; border-radius: 4px; background: #eceef1; overflow: hidden; margin-top: 6px; }
 .bar > i { display: block; height: 100%; border-radius: 4px; background: var(--primary); }
 .bar.lodging > i { background: var(--cat-lodging); }
+.bar.taxi > i { background: var(--cat-taxi); }
 .bar.over > i { background: var(--danger); }
 .sum-total { display: flex; align-items: baseline; padding-top: 10px; margin-top: 4px; border-top: 2px solid var(--text); }
 .sum-total .label { font-weight: 800; }

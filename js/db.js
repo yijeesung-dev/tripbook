@@ -12,7 +12,7 @@ const DB_VERSION = 1;
 const STORES = ['settings', 'trips', 'expenses', 'photos'];
 
 export const DEFAULT_SETTINGS = {
-  ...DEFAULT_LIMITS,         // dailyLimit 30000, lodgingLimit 100000
+  ...DEFAULT_LIMITS,         // dailyLimit 30000, lodgingLimit 100000, taxiLimit 50000
   lastBackupAt: null,        // 마지막 백업 일시 (ISO)
   backupSnoozeUntil: null,   // 백업 권유 [나중에] 숨김 종료일 (YYYY-MM-DD)
   scanHintShown: false,      // 텍스트 스캔 안내 표시 여부

@@ -3,7 +3,7 @@ import { daysBetween, isDateStr } from './util.js';
 
 export const CATEGORIES = ['daily', 'lodging', 'taxi'];
 export const CATEGORY_LABEL = { daily: '일비', lodging: '숙박비', taxi: '택시비' };
-export const DEFAULT_LIMITS = { dailyLimit: 30000, lodgingLimit: 100000 };
+export const DEFAULT_LIMITS = { dailyLimit: 30000, lodgingLimit: 100000, taxiLimit: 50000 };
 export const MAX_AMOUNT = 10_000_000;
 export const MAX_TRIP_DAYS_WARN = 60;
 
@@ -26,7 +26,13 @@ export function tripLimits(trip) {
     nights: trip.nights,
     daily: trip.dailyLimit * days,
     lodging: trip.lodgingLimit * trip.nights,
+    taxi: taxiLimitOf(trip) * days,
   };
+}
+
+/** 택시비 1일 한도 (택시비 한도 도입 전에 등록한 출장은 기본값) */
+export function taxiLimitOf(trip) {
+  return Number.isInteger(trip.taxiLimit) ? trip.taxiLimit : DEFAULT_LIMITS.taxiLimit;
 }
 
 /** 날짜가 출장 기간 안인지 ('YYYY-MM-DD' 문자열 비교) */
@@ -67,14 +73,14 @@ export function summarize(trip, expenses) {
   const lim = tripLimits(trip);
   const daily = limited(sum.daily, cnt.daily, lim.daily);
   const lodging = limited(sum.lodging, cnt.lodging, lim.lodging);
-  const taxi = { used: sum.taxi, count: cnt.taxi };
+  const taxi = limited(sum.taxi, cnt.taxi, lim.taxi);
   return {
     days: lim.days,
     nights: lim.nights,
     daily, lodging, taxi,
     total: sum.daily + sum.lodging + sum.taxi,
     count: cnt.daily + cnt.lodging + cnt.taxi,
-    isOver: daily.isOver || lodging.isOver,
+    isOver: daily.isOver || lodging.isOver || taxi.isOver,
   };
 }
 

@@ -12,10 +12,10 @@ function limitRow(label, cls, s) {
   return html`<div class="sum-row">
     <div class="sum-head">
       <span class="label">${label}</span>
-      <span class="value ${s.isOver ? 'over-text' : ''}">${formatWon(s.used)} <span class="limit">/ ${formatWon(s.limit)}</span></span>
+      <span class="value ${s.isOver ? 'over-text' : ''}">${s.isOver ? `${formatWon(s.over)} 초과` : `잔액 ${formatWon(s.remain)}`}</span>
     </div>
     <div class="bar ${cls} ${s.isOver ? 'over' : ''}"><i style="width:${pct}%"></i></div>
-    <div class="sum-note ${s.isOver ? 'over' : ''}">${s.isOver ? `${formatWon(s.over)} 초과` : `잔액 ${formatWon(s.remain)}`}</div>
+    <div class="sum-note">사용 ${formatWon(s.used)} / ${formatWon(s.limit)}</div>
   </div>`;
 }
 
@@ -52,12 +52,7 @@ export async function render(ctx) {
           <span class="badge ${st}" style="margin-left:6px">${STATUS_LABEL[st]}</span></div>
         ${limitRow('일비', 'daily', s.daily)}
         ${limitRow('숙박비', 'lodging', s.lodging)}
-        <div class="sum-row">
-          <div class="sum-head">
-            <span class="label">택시비</span>
-            <span class="value">${formatWon(s.taxi.used)} <span class="limit">(실비)</span></span>
-          </div>
-        </div>
+        ${limitRow('택시비', 'taxi', s.taxi)}
         <div class="sum-total"><span class="label">총 사용액</span><span class="value">${formatWon(s.total)}</span></div>
         ${outCount > 0 ? html`<div class="notice">출장 기간 밖 날짜의 영수증이 ${outCount}건 있습니다.</div>` : ''}
       </section>

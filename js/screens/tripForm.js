@@ -1,6 +1,6 @@
 // 화면 ② 출장 등록·수정  #/trip/new , #/trip/:tripId/edit
 import * as db from '../db.js';
-import { tripDays, defaultNights, validateTrip, countOutOfRange } from '../calc.js';
+import { tripDays, defaultNights, validateTrip, countOutOfRange, taxiLimitOf } from '../calc.js';
 import { today, isDateStr, formatWon } from '../util.js';
 import { html, el, topbar, confirmDialog, toast, showError, busy } from '../ui/common.js';
 
@@ -15,7 +15,7 @@ export async function render(ctx) {
     const s = await db.getSettings();
     const t = today();
     trip = { name: '', startDate: t, endDate: t, nights: 0, memo: '' };
-    limits = { dailyLimit: s.dailyLimit, lodgingLimit: s.lodgingLimit };
+    limits = { dailyLimit: s.dailyLimit, lodgingLimit: s.lodgingLimit, taxiLimit: s.taxiLimit };
   } else {
     trip = await db.getTrip(tripId);
     if (!trip) {
@@ -23,7 +23,7 @@ export async function render(ctx) {
       ctx.router.replace('/', { force: true });
       return null;
     }
-    limits = { dailyLimit: trip.dailyLimit, lodgingLimit: trip.lodgingLimit };
+    limits = { dailyLimit: trip.dailyLimit, lodgingLimit: trip.lodgingLimit, taxiLimit: taxiLimitOf(trip) };
     expenseCount = (await db.listExpenses(trip.id)).length;
   }
 
@@ -103,7 +103,7 @@ export async function render(ctx) {
     preview.innerHTML = String(html`<b>${days}일 ${nights}박</b>
       <div class="lim">일비 한도 ${formatWon(limits.dailyLimit * days)} (1일 ${formatWon(limits.dailyLimit)})</div>
       <div class="lim">숙박비 한도 ${formatWon(limits.lodgingLimit * nights)} (1박 ${formatWon(limits.lodgingLimit)})</div>
-      <div class="lim">택시비 실비 (한도 없음, 별도 청구)</div>
+      <div class="lim">택시비 한도 ${formatWon(limits.taxiLimit * days)} (1일 ${formatWon(limits.taxiLimit)})</div>
       ${isNew ? '' : html`<div class="hint">출장 한도 단가는 등록할 때의 설정값으로 고정됩니다</div>`}`);
   }
 

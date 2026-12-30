@@ -35,6 +35,12 @@ export async function render(ctx) {
             <div class="amount-wrap"><input class="input small-amount" id="s-lodging" inputmode="numeric" value="${formatNumber(settings.lodgingLimit)}"><span class="unit">원</span></div>
           </div>
         </div>
+        <div class="row2">
+          <div class="field" data-f="taxiLimit">
+            <label class="lb" for="s-taxi">택시비 (1일)</label>
+            <div class="amount-wrap"><input class="input small-amount" id="s-taxi" inputmode="numeric" value="${formatNumber(settings.taxiLimit)}"><span class="unit">원</span></div>
+          </div>
+        </div>
         <p class="hint" style="margin-top:-6px">새로 등록하는 출장부터 적용됩니다. 이미 등록한 출장의 한도는 바뀌지 않습니다.</p>
         <button class="btn block" type="submit" style="margin-top:12px">한도 저장</button>
       </form>
@@ -71,11 +77,12 @@ export async function render(ctx) {
 
   // ---------- 한도 ----------
   const form = root.querySelector('[data-slot="limits"]');
-  const inputs = { dailyLimit: root.querySelector('#s-daily'), lodgingLimit: root.querySelector('#s-lodging') };
-  let saved = { dailyLimit: settings.dailyLimit, lodgingLimit: settings.lodgingLimit };
+  const inputs = { dailyLimit: root.querySelector('#s-daily'), lodgingLimit: root.querySelector('#s-lodging'), taxiLimit: root.querySelector('#s-taxi') };
+  let saved = { dailyLimit: settings.dailyLimit, lodgingLimit: settings.lodgingLimit, taxiLimit: settings.taxiLimit };
   const readLimits = () => ({
     dailyLimit: inputs.dailyLimit.value.trim() === '' ? null : parseAmount(inputs.dailyLimit.value),
     lodgingLimit: inputs.lodgingLimit.value.trim() === '' ? null : parseAmount(inputs.lodgingLimit.value),
+    taxiLimit: inputs.taxiLimit.value.trim() === '' ? null : parseAmount(inputs.taxiLimit.value),
   });
   for (const input of Object.values(inputs)) {
     input.addEventListener('input', () => {
@@ -102,7 +109,7 @@ export async function render(ctx) {
       try {
         await db.saveSettings(v);
         saved = v;
-        toast(`저장했습니다 (일비 ${formatWon(v.dailyLimit)}, 숙박비 ${formatWon(v.lodgingLimit)})`);
+        toast(`저장했습니다 (일비 ${formatWon(v.dailyLimit)}, 숙박비 ${formatWon(v.lodgingLimit)}, 택시비 ${formatWon(v.taxiLimit)})`);
       } catch (err) {
         showError(err);
       }
@@ -171,7 +178,7 @@ export async function render(ctx) {
     el: root,
     isDirty: () => {
       const v = readLimits();
-      return v.dailyLimit !== saved.dailyLimit || v.lodgingLimit !== saved.lodgingLimit;
+      return v.dailyLimit !== saved.dailyLimit || v.lodgingLimit !== saved.lodgingLimit || v.taxiLimit !== saved.taxiLimit;
     },
   };
 }

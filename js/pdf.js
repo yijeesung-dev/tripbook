@@ -1,6 +1,6 @@
 // 영수증 PDF 생성: 표지 + 구분별(일비 → 숙박비 → 택시비) 영수증 페이지
 import { PdfWriter, A4 } from './pdfwriter.js';
-import { summarize, groupForPdf, CATEGORY_LABEL } from './calc.js';
+import { summarize, groupForPdf, CATEGORY_LABEL, taxiLimitOf } from './calc.js';
 import { formatDate, formatDateLong, formatWon, compactDate, safeFileName, today } from './util.js';
 
 export const PER_PAGE_OPTIONS = [1, 2, 4];
@@ -164,7 +164,7 @@ async function coverImage(trip, s, info) {
   const rows = [
     ['일비', s.daily.used, s.daily.limit, s.daily.over],
     ['숙박비', s.lodging.used, s.lodging.limit, s.lodging.over],
-    ['택시비', s.taxi.used, null, null],
+    ['택시비', s.taxi.used, s.taxi.limit, s.taxi.over],
   ];
   for (const [label, used, limit, over] of rows) {
     y += rowH;
@@ -185,7 +185,7 @@ async function coverImage(trip, s, info) {
   g.fillStyle = '#555';
   const notes = [
     `영수증 ${s.count}건 · 사진 ${info.photoCount}장 · 영수증 ${info.receiptPages}쪽`,
-    `한도 기준: 일비 1일 ${formatWon(trip.dailyLimit)}, 숙박비 1박 ${formatWon(trip.lodgingLimit)}`,
+    `한도 기준: 일비 1일 ${formatWon(trip.dailyLimit)}, 숙박비 1박 ${formatWon(trip.lodgingLimit)}, 택시비 1일 ${formatWon(taxiLimitOf(trip))}`,
   ];
   if (info.outOfRange > 0) notes.push(`출장 기간 밖 날짜 영수증 ${info.outOfRange}건 포함`);
   for (const n of notes) { g.fillText(n, x0, y); y += 22; }
