@@ -1,7 +1,7 @@
 // 화면 ② 출장 등록·수정  #/trip/new , #/trip/:tripId/edit
 import * as db from '../db.js';
 import { tripDays, defaultNights, validateTrip, countOutOfRange, taxiLimitOf } from '../calc.js';
-import { today, isDateStr, formatWon } from '../util.js';
+import { today, isDateStr, formatWon, daysBetween, addDays } from '../util.js';
 import { html, el, topbar, confirmDialog, toast, showError, busy } from '../ui/common.js';
 
 export async function render(ctx) {
@@ -45,7 +45,7 @@ export async function render(ctx) {
           </div>
           <div class="field" data-f="endDate">
             <label class="lb" for="f-end">종료일</label>
-            <input class="input" id="f-end" name="endDate" type="date" value="${trip.endDate}">
+            <input class="input" id="f-end" name="endDate" type="date" min="${trip.startDate}" value="${trip.endDate}">
           </div>
         </div>
         <div class="field" data-f="nights">
@@ -132,6 +132,23 @@ export async function render(ctx) {
     syncNights();
     updatePreview();
   }
+
+  // 시작일을 바꾸면 종료일을 같은 기간(일수)만큼 따라 옮김 (새 출장은 당일 → 종료일 = 시작일)
+  let prevStart = f.startDate.value;
+  function onStartMoved() {
+    const start = f.startDate.value;
+    if (!isDateStr(start) || start === prevStart) return;
+    const end = f.endDate.value;
+    if (isDateStr(prevStart) && isDateStr(end)) {
+      f.endDate.value = addDays(start, Math.max(0, daysBetween(prevStart, end)));
+    } else if (!isDateStr(end) || end < start) {
+      f.endDate.value = start;
+    }
+    f.endDate.min = start;
+    prevStart = start;
+  }
+  for (const type of ['input', 'change', 'blur']) f.startDate.addEventListener(type, onStartMoved);
+  f.endDate.addEventListener('focus', onStartMoved);   // 이벤트 없이 시작일만 바뀐 경우 대비
 
   for (const input of [f.startDate, f.endDate]) {
     input.addEventListener('input', onDatesInput);
