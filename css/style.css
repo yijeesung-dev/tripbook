@@ -625,3 +625,52 @@ input[type="date"].input { display: flex; align-items: center; }
 .pick-close svg { width: 18px; height: 18px; }
 .pick-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .pick-raw { font-size: 11px; opacity: 0.85; word-break: break-all; }
+
+/* ---------- 날짜 버튼 · 기간 선택 달력 ---------- */
+.date-btn { text-align: left; font: inherit; font-size: 16px; color: var(--text); cursor: pointer; }
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.sheet {
+  width: 100%; max-width: 480px;
+  background: var(--surface);
+  border-radius: 18px 18px 0 0;
+  padding: 16px 16px calc(14px + var(--safe-bottom));
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.2);
+}
+.sheet .actions { display: flex; gap: 8px; margin-top: 12px; }
+.sheet .actions .btn { flex: 1; }
+.rp-sel { display: flex; align-items: center; gap: 8px; }
+.rp-part {
+  flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 8px 12px; border: 2px solid var(--line); border-radius: 12px;
+  background: var(--surface); font: inherit; color: var(--text); cursor: pointer;
+}
+.rp-part small { font-size: 12px; color: var(--text-3); font-weight: 600; }
+.rp-part b { font-size: 16px; }
+.rp-part.on { border-color: var(--primary); }
+.rp-part.on small { color: var(--primary); }
+.rp-arrow { color: var(--text-3); }
+.rp-guide { margin: 10px 2px 4px; font-size: 13px; color: var(--primary); font-weight: 600; }
+.rp-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0; }
+.rp-nav b { font-size: 16px; }
+.rp-nav .icon-btn { font-size: 26px; line-height: 1; width: 44px; height: 40px; }
+.rp-week, .rp-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.rp-week span { text-align: center; font-size: 12px; color: var(--text-3); padding: 4px 0; }
+.rp-week span:first-child { color: var(--danger); }
+.rp-week span:last-child { color: var(--primary); }
+.rp-day {
+  height: 42px; margin: 1px 0; border: 0; background: none;
+  font: inherit; font-size: 15px; color: var(--text); cursor: pointer;
+}
+.rp-day.sun { color: var(--danger); }
+.rp-day.sat { color: var(--primary); }
+.rp-day.today { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.rp-day.before { color: var(--text-3); }
+.rp-day.in { background: #e6edfb; }
+.rp-day.start, .rp-day.end { background: var(--primary); color: #fff; font-weight: 700; }
+.rp-day.start { border-radius: 10px 0 0 10px; }
+.rp-day.end { border-radius: 0 10px 10px 0; }
+.rp-day.start.end { border-radius: 10px; }

@@ -1,8 +1,9 @@
 // 화면 ② 출장 등록·수정  #/trip/new , #/trip/:tripId/edit
 import * as db from '../db.js';
 import { tripDays, defaultNights, validateTrip, countOutOfRange, taxiLimitOf } from '../calc.js';
-import { today, isDateStr, formatWon, daysBetween, addDays } from '../util.js';
+import { today, isDateStr, formatWon, formatDate, daysBetween, addDays } from '../util.js';
 import { html, el, topbar, confirmDialog, toast, showError, busy } from '../ui/common.js';
+import { pickDateRange } from '../ui/rangePicker.js';
 
 export async function render(ctx) {
   const { tripId } = ctx.params;
@@ -40,12 +41,14 @@ export async function render(ctx) {
         </div>
         <div class="row2">
           <div class="field" data-f="startDate">
-            <label class="lb" for="f-start">시작일</label>
-            <input class="input" id="f-start" name="startDate" type="date" value="${trip.startDate}">
+            <label class="lb" for="f-start-btn">시작일</label>
+            <button type="button" class="input date-btn" id="f-start-btn" data-pick="start"></button>
+            <input id="f-start" name="startDate" type="date" hidden value="${trip.startDate}">
           </div>
           <div class="field" data-f="endDate">
-            <label class="lb" for="f-end">종료일</label>
-            <input class="input" id="f-end" name="endDate" type="date" min="${trip.startDate}" value="${trip.endDate}">
+            <label class="lb" for="f-end-btn">종료일</label>
+            <button type="button" class="input date-btn" id="f-end-btn" data-pick="end"></button>
+            <input id="f-end" name="endDate" type="date" hidden min="${trip.startDate}" value="${trip.endDate}">
           </div>
         </div>
         <div class="field" data-f="nights">
@@ -148,7 +151,31 @@ export async function render(ctx) {
     prevStart = start;
   }
   for (const type of ['input', 'change', 'blur']) f.startDate.addEventListener(type, onStartMoved);
-  f.endDate.addEventListener('focus', onStartMoved);   // 이벤트 없이 시작일만 바뀐 경우 대비
+
+  // 날짜 버튼 → 기간 선택 달력 (시작일을 누르면 이어서 종료일 고르기)
+  const dateBtns = { start: root.querySelector('#f-start-btn'), end: root.querySelector('#f-end-btn') };
+  function showDates() {
+    dateBtns.start.textContent = formatDate(f.startDate.value) || '선택';
+    dateBtns.end.textContent = formatDate(f.endDate.value) || '선택';
+  }
+  const setDate = (input, value) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  for (const [step, btn] of Object.entries(dateBtns)) {
+    btn.addEventListener('click', async () => {
+      const r = await pickDateRange({ start: f.startDate.value, end: f.endDate.value, step });
+      if (!r) return;
+      setDate(f.startDate, r.start);   // 시작일 먼저 (종료일이 따라 움직임) → 고른 종료일로 덮어씀
+      setDate(f.endDate, r.end);
+    });
+  }
+  for (const input of [f.startDate, f.endDate]) {
+    input.addEventListener('input', showDates);
+    input.addEventListener('change', showDates);
+  }
+  showDates();
 
   for (const input of [f.startDate, f.endDate]) {
     input.addEventListener('input', onDatesInput);

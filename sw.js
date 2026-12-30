@@ -2,7 +2,7 @@
 //
 // ★ 배포 규칙: 앱 파일을 바꿔 올릴 때마다 CACHE_VERSION 을 올린다 (js/version.js 의 APP_VERSION 과 맞춤)
 //   파일을 추가하면 FILES 목록에도 추가한다.
-const CACHE_VERSION = '1.0.10';
+const CACHE_VERSION = '1.0.11';
 const CACHE = `tripbook-${CACHE_VERSION}`;
 
 const FILES = [
@@ -35,6 +35,7 @@ const FILES = [
   './js/ui/backupFlow.js',
   './js/ui/common.js',
   './js/ui/installGuide.js',
+  './js/ui/rangePicker.js',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
